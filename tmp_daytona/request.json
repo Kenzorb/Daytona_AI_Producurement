@@ -1,0 +1,19 @@
+{
+  "product": "ergonomic office chair",
+  "quantity": 50,
+  "currency": "SGD",
+  "maximumUnitPrice": 50,
+  "maximumTotalBudget": null,
+  "deliveryLocation": "Singapore",
+  "deliveryDeadline": null,
+  "requiredCriteria": [
+    {
+      "name": "adjustable lumbar support",
+      "importance": "required"
+    }
+  ],
+  "preferredCriteria": [],
+  "excludedCriteria": [],
+  "canProceed": true,
+  "missingFields": []
+}

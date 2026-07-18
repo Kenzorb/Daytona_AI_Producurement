@@ -13,6 +13,8 @@ export default function Home() {
   const [results, setResults] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [daytonaLoading, setDaytonaLoading] = useState(false);
+  const [daytonaResult, setDaytonaResult] = useState(null);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -22,27 +24,14 @@ export default function Home() {
     setParsed(null);
     setValidation(null);
     try {
-      // Mock parse
+      // Parse
       let req = await parseRequest(input);
-      // For MVP, fill with example values if empty
-      if (!req.product) {
-        req = {
-          product: "ergonomic office chair",
-          quantity: 50,
-          currency: "SGD",
-          maximumUnitPrice: 300,
-          maximumTotalBudget: 15000,
-          deliveryLocation: "Singapore",
-          deliveryDeadline: null,
-          requiredCriteria: [
-            { name: "adjustable lumbar support", importance: "required" },
-            { name: "warranty months", value: 24, importance: "required" },
-          ],
-          preferredCriteria: [],
-          excludedCriteria: [],
-        };
-      }
       setParsed(req);
+      // If missing critical fields, do not proceed
+      if (req.canProceed === false) {
+        setLoading(false);
+        return;
+      }
       // Validate
       const zodResult = ProcurementRequestSchema.safeParse(req);
       setValidation(zodResult);
@@ -64,6 +53,26 @@ export default function Home() {
       setError(err.message || "Unknown error");
     } finally {
       setLoading(false);
+    }
+  }
+
+  // Daytona run handler
+  async function handleDaytonaRun() {
+    setDaytonaLoading(true);
+    setDaytonaResult(null);
+    setError("");
+    try {
+      const res = await fetch("/api/procurement-runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed),
+      });
+      const data = await res.json();
+      setDaytonaResult(data);
+    } catch (err) {
+      setError("Daytona run failed: " + (err.message || err.toString()));
+    } finally {
+      setDaytonaLoading(false);
     }
   }
 
@@ -90,6 +99,16 @@ export default function Home() {
             {loading ? "Processing..." : "Submit"}
           </button>
         </form>
+        {parsed && parsed.canProceed && (
+          <button
+            className="bg-green-700 text-white px-6 py-2 rounded font-semibold hover:bg-green-800 mb-6 disabled:opacity-50"
+            onClick={handleDaytonaRun}
+            disabled={daytonaLoading}
+          >
+            {daytonaLoading ? "Running in Daytona..." : "Run with Daytona"}
+          </button>
+        )}
+
         {error && <div className="text-red-600 mb-4">{error}</div>}
         {parsed && (
           <div className="w-full mb-6">
@@ -97,6 +116,11 @@ export default function Home() {
             <pre className="bg-zinc-100 dark:bg-zinc-900 p-3 rounded text-sm overflow-x-auto">
               {JSON.stringify(parsed, null, 2)}
             </pre>
+            {parsed.canProceed === false && (
+              <div className="mt-2 p-3 bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200 rounded">
+                <strong>Missing required fields:</strong> {parsed.missingFields.join(", ")}
+              </div>
+            )}
           </div>
         )}
         {validation && !validation.success && (
@@ -151,6 +175,19 @@ export default function Home() {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {daytonaLoading && (
+          <div className="w-full mb-4">
+            <div className="animate-pulse text-blue-700">Running in Daytona sandbox...</div>
+          </div>
+        )}
+        {daytonaResult && (
+          <div className="w-full mb-6">
+            <h2 className="font-semibold text-xl mb-2 text-green-700">Daytona Run Result</h2>
+            <pre className="bg-green-50 dark:bg-green-900 p-3 rounded text-sm overflow-x-auto">
+              {JSON.stringify(daytonaResult, null, 2)}
+            </pre>
           </div>
         )}
       </main>
