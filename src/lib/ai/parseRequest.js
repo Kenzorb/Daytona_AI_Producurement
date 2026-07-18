@@ -20,7 +20,7 @@ export async function parseRequest(userInput) {
   let preferredCriteria = [];
   let excludedCriteria = [];
 
-  // Product (look for 'chair', 'desk', etc.)
+    // Product (look for 'chair', 'desk', etc.)
   const productMatch = text.match(/(\d+)?\s*(ergonomic )?(office )?(chair|desk|table|monitor|laptop|printer|keyboard|mouse)/);
   if (productMatch) {
     product = productMatch[0].replace(/\d+/g, '').trim();
@@ -32,12 +32,22 @@ export async function parseRequest(userInput) {
     quantity = parseInt(quantityMatch[1], 10);
   }
 
-  // Currency and price (improved and more robust)
-  // Matches S$300, SGD 300, $300, 300 SGD, etc.
-  const priceMatch = text.match(/(?:under|below|less than|maximum|up to)?\s*(s\$|\$)?\s*(\d{2,6})(?:\s*(sgd|usd|eur|gbp|aud|cad))?(?:\s*each|per unit|per chair)?/);
+  // Delivery location (move this up before price/currency)
+  const locationMatch = text.match(/to ([a-zA-Z ]+)( within| by| in|$)/);
+  if (locationMatch) {
+    deliveryLocation = locationMatch[1].trim();
+  } else if (text.includes('singapore')) {
+    deliveryLocation = 'Singapore';
+  }
+
+  // Currency and price (bulletproof)
+  let priceMatch = text.match(/(?:under|below|less than|maximum|up to)?\s*(s\$|\$)?\s*(\d{2,6})(?:\s*(sgd|usd|eur|gbp|aud|cad))?(?:\s*each|per unit|per chair)?/i);
+  if (!priceMatch) {
+    // Try matching S$ or $ attached to the number (e.g., S$300)
+    priceMatch = text.match(/(?:under|below|less than|maximum|up to)?\s*(s\$|\$)?(\d{2,6})(?:\s*(sgd|usd|eur|gbp|aud|cad))?(?:\s*each|per unit|per chair)?/i);
+  }
   if (priceMatch) {
     maximumUnitPrice = parseInt(priceMatch[2], 10);
-    // Priority: explicit currency code > S$/$ prefix > fallback by location
     if (priceMatch[3]) {
       currency = priceMatch[3].toUpperCase();
     } else if (priceMatch[1]) {
@@ -45,19 +55,11 @@ export async function parseRequest(userInput) {
       else if (priceMatch[1] === '$' && deliveryLocation === 'Singapore') currency = 'SGD';
       else if (priceMatch[1] === '$') currency = 'USD';
     }
-    // If still no currency, but location is Singapore, default to SGD
     if (!currency && deliveryLocation === 'Singapore') {
       currency = 'SGD';
     }
   }
 
-  // Delivery location
-  const locationMatch = text.match(/to ([a-zA-Z ]+)( within| by| in|$)/);
-  if (locationMatch) {
-    deliveryLocation = locationMatch[1].trim();
-  } else if (text.includes('singapore')) {
-    deliveryLocation = 'Singapore';
-  }
 
   // Delivery deadline
   const deadlineMatch = text.match(/within (\d+) (day|days|week|weeks|month|months)/);
